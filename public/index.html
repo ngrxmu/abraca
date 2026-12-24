@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>出包魔法师 · Abraca...what?</title>
+  <link rel="stylesheet" href="styles.css?v=20261224a" />
+</head>
+<body>
+  <!-- 全屏星尘 & 魔法粒子特效画布 -->
+  <canvas id="vfxCanvas" aria-hidden="true"></canvas>
+
+  <!-- 顶部导航栏 -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <a href="/" id="backHubLink" class="btn btn-ghost btn-sm btn-hub" title="返回 OpenPlayYard">← 返回 OpenPlayYard</a>
+      <div class="brand">
+        <span class="brand-orb">🔮</span>
+        <div class="brand-text">
+          <span class="brand-title">出包魔法师</span>
+          <span class="brand-sub">Abraca...what?</span>
+        </div>
+      </div>
+      <button id="topRoomBadge" class="room-pill hidden" title="点击复制房间码">
+        <span class="room-pill-label">房间</span>
+        <strong id="topRoomCode">----</strong>
+        <span class="room-pill-copy">📋</span>
+      </button>
+    </div>
+
+    <div class="topbar-right">
+      <button id="btnOpenTutorial" class="btn btn-gold btn-sm">📖 新手教程</button>
+      <button id="btnOpenCodex" class="btn btn-ghost btn-sm">📜 咒语图鉴</button>
+      <button id="btnToggleMute" class="btn btn-ghost btn-sm" title="开关音效">🔊</button>
+      <button id="btnToggleDrawer" class="btn btn-ghost btn-sm mobile-only hidden">💬 战报</button>
+      <button id="btnLeaveRoom" class="btn btn-danger-soft btn-sm hidden">退出</button>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <!-- ==================== 1. 游戏大厅 ==================== -->
+    <section id="screenLobby" class="screen lobby-screen">
+      <div class="lobby-hero">
+        <div class="hero-copy">
+          <div class="hero-badge">✨ 2–5 人原版规则 · 推理与胆量的魔法决斗</div>
+          <h1 class="hero-title">出包魔法师</h1>
+          <p class="hero-desc">
+            你看得见所有对手面前的咒语石，唯独看不见自己的！<br />
+            凭排除法与过人胆量喊出咒语、打出递增连击，率先拿到 <strong>8 分</strong> 登上大法师塔顶 —— 小心喊错魔法当场「出包」反噬！
+          </p>
+
+          <div class="lobby-form">
+            <div class="nick-field">
+              <div class="nick-field-head">
+                <label class="nick-label" for="nicknameInput">魔法师昵称</label>
+                <span id="accountSyncBadge" class="account-sync-badge hidden"></span>
+              </div>
+              <div id="nickBox" class="nick-box">
+                <input id="nicknameInput" type="text" maxlength="32" placeholder="输入你的法号，如：星辰法师" autocomplete="off" />
+              </div>
+            </div>
+            <div class="lobby-primary-actions">
+              <button id="btnCreateRoom" class="btn btn-primary btn-lg">✨ 创建房间</button>
+              <button id="btnQuickPractice" class="btn btn-emerald btn-lg">🧙 一键 AI 开练</button>
+              <button id="btnLobbyTutorial" class="btn btn-gold btn-lg">📖 新手教程</button>
+            </div>
+          </div>
+
+          <div class="join-bar">
+            <input id="inputJoinCode" type="text" maxlength="6" placeholder="输入 4 位房间码加入好友" />
+            <button id="btnJoinRoom" class="btn btn-secondary">进入房间</button>
+          </div>
+        </div>
+
+        <div class="hero-cards" aria-hidden="true">
+          <div class="fan-card fc-1">
+            <img src="assets/spell-1-dragon.jpg" alt="" />
+            <span class="fc-num">1</span>
+            <span class="fc-name">古代巨龙</span>
+          </div>
+          <div class="fan-card fc-2">
+            <img src="assets/spell-4-owl.jpg" alt="" />
+            <span class="fc-num">4</span>
+            <span class="fc-name">猫头鹰</span>
+          </div>
+          <div class="fan-card fc-3">
+            <img src="assets/spell-5-lightning.jpg" alt="" />
+            <span class="fc-num">5</span>
+            <span class="fc-name">闪电暴风雨</span>
+          </div>
+          <div class="fan-card fc-4">
+            <img src="assets/spell-7-fireball.jpg" alt="" />
+            <span class="fc-num">7</span>
+            <span class="fc-name">火球术</span>
+          </div>
+          <div class="fan-card fc-5">
+            <img src="assets/stone-back.jpg" alt="" />
+            <span class="fc-num">?</span>
+            <span class="fc-name">未知咒语</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 实时公开房间列表 -->
+      <div class="panel lobby-rooms-panel">
+        <div class="panel-head">
+          <h2>🏰 魔法塔大厅 · 在线房间</h2>
+          <button id="btnRefreshRooms" class="btn btn-ghost btn-xs">刷新</button>
+        </div>
+        <div id="lobbyRoomList" class="room-grid">
+          <div class="empty-hint">正在连接魔法塔服务器...</div>
+        </div>
+      </div>
+
+      <!-- 大厅八大咒语精美图鉴预览 -->
+      <div class="panel lobby-codex-panel">
+        <div class="panel-head">
+          <h2>📚 八大原版咒语石（点击可试听音效 & 查看详情）</h2>
+          <span class="panel-sub">编号几 = 牌库中共有几块（合计 36 块）</span>
+        </div>
+        <div id="lobbySpellGrid" class="codex-grid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 等待室 ==================== -->
+    <section id="screenWaiting" class="screen waiting-screen hidden">
+      <div class="waiting-layout">
+        <div class="panel waiting-main">
+          <div class="waiting-code-banner">
+            <div>
+              <div class="code-caption">魔法房间邀请码（2–5 人）</div>
+              <div id="waitRoomCode" class="big-code">----</div>
+            </div>
+            <div class="code-actions">
+              <button id="btnCopyCode" class="btn btn-gold">📋 复制邀请码</button>
+              <button id="btnCopyLink" class="btn btn-secondary">🔗 复制邀请链接</button>
+            </div>
+          </div>
+
+          <div id="waitSetupHint" class="setup-rule-pill">
+            当前规则提示加载中...
+          </div>
+
+          <div class="seat-list-head">
+            <h3>🧙 已入座的魔法师 <span id="waitPlayerCount">(0/5)</span></h3>
+          </div>
+          <div id="waitPlayerList" class="wait-player-list"></div>
+
+          <div id="waitHostControls" class="wait-controls">
+            <button id="btnAddBot" class="btn btn-secondary">🤖 添加 AI 魔法师</button>
+            <button id="btnStartGame" class="btn btn-primary btn-lg">✨ 开始魔法对决</button>
+          </div>
+          <div id="waitGuestHint" class="guest-wait-hint hidden">
+            ⏳ 正在等待房主开启魔法对决...
+          </div>
+        </div>
+
+        <div class="panel waiting-chat">
+          <div class="panel-head">
+            <h3>💬 塔前传音</h3>
+          </div>
+          <div id="waitChatList" class="chat-list"></div>
+          <form id="waitChatForm" class="chat-form">
+            <input id="waitChatInput" type="text" maxlength="120" placeholder="发一句魔法暗号..." />
+            <button type="submit" class="btn btn-secondary btn-sm">发送</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 对局主桌面 ==================== -->
+    <section id="screenGame" class="screen game-screen hidden">
+      <!-- 顶部魔法塔积分进度条 + 局势概览 -->
+      <div class="tower-strip">
+        <div class="tower-meta">
+          <span class="meta-pill">第 <strong id="metaRound">1</strong> 轮</span>
+          <span class="meta-pill" title="中央待抽咒语石牌库">🪨 牌库 <strong id="metaDraw">0</strong></span>
+          <span class="meta-pill" title="未被猫头鹰偷看的秘密石">🦉 秘石 <strong id="metaSecret">4</strong>/4</span>
+        </div>
+        <div id="towerTrack" class="tower-track" title="魔法塔积分进度（率先达到 8 分获胜）"></div>
+        <div id="turnBannerPill" class="turn-pill">等待对局...</div>
+      </div>
+
+      <div class="game-body">
+        <!-- 主桌台区域 -->
+        <div class="table-stage">
+          <!-- 对手席位区（自动按顺时针从左家到右家排布） -->
+          <div id="opponentsArea" class="opponents-area"></div>
+
+          <!-- 中央魔法图板（1-8 号明置统计 + 直接选咒施法面板） -->
+          <div class="central-board">
+            <div class="board-head">
+              <div class="board-title-group">
+                <span class="board-title">✦ 中央咒语图板</span>
+                <span id="boardTurnHint" class="board-sub-hint">等待施法</span>
+              </div>
+              <div class="board-tools">
+                <div id="secretPoolVisual" class="secret-pool-mini" title="中央暗置的秘密咒语石（4号猫头鹰可偷看收藏）"></div>
+                <button id="btnHelperToggle" class="btn btn-ghost btn-xs" title="开启后显示每个咒语当前未出现在桌面与对手手中的未知剩余数">
+                  🧮 计牌辅助：关
+                </button>
+              </div>
+            </div>
+
+            <!-- 8 张带卡面的咒语槽位 -->
+            <div id="spellBoardGrid" class="spell-board-grid"></div>
+
+            <!-- 底部操作确认条（防误触 + 目标高亮 + 双击快放） -->
+            <div id="castCommandBar" class="cast-command-bar">
+              <div id="selectedSpellPreview" class="selected-preview">
+                点击上方任意咒语石预览目标与效果，再点击右侧按钮咏唱施法（PC 端支持双击快放）
+              </div>
+              <div class="command-buttons">
+                <button id="btnCastSelected" class="btn btn-primary btn-cast" disabled>
+                  ✨ 咏唱施法
+                </button>
+                <button id="btnEndTurn" class="btn btn-emerald btn-end-turn" disabled>
+                  ✋ 见好就收
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 底部：我自己的魔法席 -->
+          <div id="mySeatPanel" class="my-seat-panel">
+            <div class="my-seat-header">
+              <div id="myIdentityBox" class="my-identity">
+                <span id="myAvatarDot" class="avatar-dot"></span>
+                <strong id="myNameText">我</strong>
+                <span id="myStatsHint" class="opy-stat-hint hidden">📊</span>
+                <span id="myScoreBadge" class="score-chip">★ 0/8</span>
+                <span id="myComboBadge" class="combo-chip hidden">🔥 连击中</span>
+              </div>
+              <div id="myHearts" class="hearts-row"></div>
+            </div>
+
+            <div class="my-stones-area">
+              <div class="my-hand-group">
+                <div class="rack-label">
+                  <span>我的咒语石（仅对手可见 · 自己不可偷看）</span>
+                  <span id="myHandCountLabel" class="rack-count">5 块</span>
+                </div>
+                <div id="myHandRack" class="my-hand-rack"></div>
+              </div>
+
+              <div id="myOwlGroup" class="my-owl-group hidden">
+                <div class="rack-label">
+                  <span>🦉 我偷看的秘密石（仅你可见 · 存活 +1 分/块）</span>
+                </div>
+                <div id="myOwlRack" class="my-owl-rack"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧战报与聊天侧栏（移动端变为抽屉） -->
+        <aside id="sideDrawer" class="side-drawer">
+          <div class="drawer-head">
+            <div class="drawer-tabs">
+              <button class="drawer-tab active" data-tab="log">📜 施法战报</button>
+              <button class="drawer-tab" data-tab="chat">💬 聊天</button>
+            </div>
+            <button id="btnCloseDrawer" class="btn btn-ghost btn-xs mobile-only">✕</button>
+          </div>
+
+          <div id="tabPanelLog" class="drawer-panel active">
+            <div id="gameLogList" class="log-list"></div>
+          </div>
+
+          <div id="tabPanelChat" class="drawer-panel">
+            <div class="quick-emotes">
+              <button class="emote-btn" data-text="我感觉我手里绝对有火球！🔥">绝对有火球🔥</button>
+              <button class="emote-btn" data-text="求求别打我了😭">别打我😭</button>
+              <button class="emote-btn" data-text="完了完了又要出包了💥">要出包了💥</button>
+              <button class="emote-btn" data-text="这波巨龙必中！🐉">巨龙必中🐉</button>
+            </div>
+            <div id="gameChatList" class="chat-list"></div>
+            <form id="gameChatForm" class="chat-form">
+              <input id="gameChatInput" type="text" maxlength="120" placeholder="发送聊天消息..." />
+              <button type="submit" class="btn btn-secondary btn-sm">发送</button>
+            </form>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- 施法 / 掷骰 / 出包动态播报浮层（非阻断） -->
+  <div id="castBanner" class="cast-banner hidden" aria-live="polite">
+    <div class="cast-banner-inner">
+      <div class="cast-banner-art-wrap">
+        <img id="cbArt" src="assets/spell-1-dragon.jpg" alt="" />
+        <span id="cbNum" class="cb-num">1</span>
+      </div>
+      <div class="cast-banner-body">
+        <div id="cbTitle" class="cb-title"></div>
+        <div id="cbSub" class="cb-sub"></div>
+      </div>
+      <div id="cbDieBox" class="cb-die hidden">
+        <span class="cb-die-label">魔法骰</span>
+        <strong id="cbDieVal">3</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- 本轮结算 / 终局总冠军弹窗 -->
+  <div id="roundModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h2 id="rmTitle">✨ 第 1 轮结算</h2>
+        <span id="rmSubtitle" class="modal-sub"></span>
+      </div>
+      <div id="rmBody" class="modal-body"></div>
+      <div id="rmFooter" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- 咒语图鉴与原版规则速查弹窗 -->
+  <div id="codexModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h2>📜 原版规则 & 八大咒语图鉴</h2>
+        <button id="btnCloseCodex" class="btn btn-ghost btn-sm">✕ 关闭</button>
+      </div>
+      <div class="modal-body codex-modal-body">
+        <div class="rules-quick-grid">
+          <div class="rule-box">
+            <h4>🎯 核心玩法</h4>
+            <p>每人面前立放 <strong>5 块咒语石</strong>（朝外给对手看，自己不能看），起始 <strong>6 点生命</strong>。轮到你时大喊想放的咒语：有就成功触发效果；没有就「出包」扣 1 血（1 号巨龙失败按骰子扣 1~3 血）并立刻结束回合！</p>
+          </div>
+          <div class="rule-box">
+            <h4>🔥 递增连击 & 补牌</h4>
+            <p>施法成功后可选择「见好就收」结束回合，或继续连击 —— 但下一发咒语编号必须 <strong>≥ 上一发</strong>！回合结束时从牌库补满至 5 张（牌库抽完则不再补，本轮不重洗）。</p>
+          </div>
+          <div class="rule-box">
+            <h4>🏆 轮次计分 & 登顶 8 分</h4>
+            <p>清空手牌：清空者 <strong>+3 分</strong>（其余人生命归 0 不得分）；击败对手：击杀者 <strong>+3 分</strong>、其余存活者 <strong>+1 分</strong>；自爆倒下：其余存活者各 <strong>+1 分</strong>。所有存活者每持有 1 块猫头鹰秘密石额外 <strong>+1 分</strong>！率先到达 <strong>8 分</strong>获胜。</p>
+          </div>
+          <div class="rule-box">
+            <h4>👥 人数配置（原版）</h4>
+            <p>总计 36 块咒语石（1~8 号各 N 块），每轮暗置 4 块秘密石。<strong>2 人局</strong>开局额外明置 12 块至图板，<strong>3 人局</strong>明置 6 块，<strong>4–5 人局</strong>不额外明置。导致本轮结束的玩家下一轮先手。</p>
+          </div>
+        </div>
+        <div id="codexModalGrid" class="codex-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 交互式分步新手教程弹窗（含可视化演示 + 迷你动手试玩 + 一键 AI 开练） -->
+  <div id="tutorialModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-lg tutorial-card">
+      <div class="modal-head">
+        <div>
+          <h2>📖 出包魔法师 · 互动新手教程</h2>
+          <div id="tutStepDots" class="tut-dots"></div>
+        </div>
+        <button id="btnCloseTutorial" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div id="tutBody" class="modal-body tut-body"></div>
+      <div class="modal-footer tut-footer">
+        <button id="btnTutPrev" class="btn btn-ghost">← 上一步</button>
+        <div class="tut-footer-right">
+          <button id="btnTutPractice" class="btn btn-emerald">🧙 一键 AI 开练</button>
+          <button id="btnTutNext" class="btn btn-primary">下一步 →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示容器 -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="audio.js?v=20261224a"></script>
+  <script src="vfx.js?v=20261224a"></script>
+  <script src="tutorial.js?v=20261224a"></script>
+  <script src="/js/opy-player-stats.js"></script>
+  <script src="app.js?v=20261224a"></script>
+</body>
+</html>

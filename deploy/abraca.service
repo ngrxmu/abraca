@@ -1,0 +1,20 @@
+[Unit]
+Description=Abraca...what? (出包魔法师) Multiplayer Web Board Game
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/abraca
+ExecStart=/usr/bin/node /opt/abraca/server/index.js
+Environment=HOST=127.0.0.1
+Environment=PORT=3011
+Environment=TRUST_PROXY_AUTH=1
+DynamicUser=yes
+StateDirectory=abraca
+StateDirectoryMode=0700
+NoNewPrivileges=true
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

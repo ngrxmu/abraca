@@ -1,0 +1,14 @@
+{
+  "name": "abraca-web",
+  "version": "1.0.0",
+  "description": "《出包魔法师》Abraca...what? 2-5人联机 Web 桌游",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node server/test.js && node test/auth.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}
