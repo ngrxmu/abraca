@@ -73,6 +73,7 @@ function createGameState(roomPlayers, options = {}) {
     life: MAX_LIFE,
     hand: [],        // [{ uid, spellId, drawnTurn }]
     owlStones: [],   // [{ uid, spellId }]
+    lastReplenishTurn: 0,
     // AI 推理记忆：记录本轮中自己猜错过的咒语及其所在手牌集合，以便精准避雷
     botMissedInfo: {} // spellId -> Set<uid> (手牌快照中确定不含该咒语的 uid 集合)
   }));
@@ -161,6 +162,7 @@ function startNewRound(game, starterIndex) {
   for (const p of game.players) {
     p.life = MAX_LIFE;
     p.owlStones = [];
+    p.lastReplenishTurn = 0;
     p.botMissedInfo = {};
     p.hand = [];
     for (let k = 0; k < HAND_SIZE; k++) {
@@ -204,6 +206,7 @@ function replenishHand(game, player) {
     player.hand.push({ ...stone, drawnTurn: game.turnNumber });
     drawn += 1;
   }
+  player.lastReplenishTurn = drawn > 0 ? game.turnNumber : 0;
   return drawn;
 }
 
@@ -391,6 +394,10 @@ function handleAction(game, playerId, action) {
   }
 
   // ==================== 正常回合操作 ====================
+  if (game.phase !== 'turn') {
+    return { ok: false, error: '当前阶段无法执行此操作' };
+  }
+
   const active = game.players[game.currentPlayerIndex];
   if (!active || active.id !== playerId) {
     return { ok: false, error: '现在还不是你的回合' };
@@ -422,7 +429,7 @@ function handleAction(game, playerId, action) {
 
   if (type === 'CAST_SPELL') {
     const spellId = Number(action.spellId);
-    const spell = SPELL_MAP[spellId];
+    const spell = Number.isInteger(spellId) ? SPELL_MAP[spellId] : null;
     if (!spell) {
       return { ok: false, error: '无效的咒语编号' };
     }
@@ -679,11 +686,14 @@ function buildClientView(game, viewerId) {
       life: p.life,
       maxLife: MAX_LIFE,
       handCount: p.hand.length,
-      hand: p.hand.map((s) =>
-        hideHand
-          ? { uid: s.uid, hidden: true, isNew: s.drawnTurn === game.turnNumber - 1 && game.turnNumber > 1 }
-          : { uid: s.uid, hidden: false, spellId: s.spellId, isNew: s.drawnTurn === game.turnNumber - 1 && game.turnNumber > 1 }
-      ),
+      hand: p.hand.map((s) => {
+        const isNewStone = isMe
+          ? p.lastReplenishTurn > 0 && s.drawnTurn === p.lastReplenishTurn
+          : s.drawnTurn === game.turnNumber - 1 && game.turnNumber > 1;
+        return hideHand
+          ? { uid: s.uid, hidden: true, isNew: isNewStone }
+          : { uid: s.uid, hidden: false, spellId: s.spellId, isNew: isNewStone };
+      }),
       owlCount: p.owlStones.length,
       owlStones: p.owlStones.map((s) =>
         hideOwl ? { uid: s.uid, hidden: true } : { uid: s.uid, hidden: false, spellId: s.spellId }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>出包魔法师 · Abraca...what?</title>
-  <link rel="stylesheet" href="styles.css?v=20261224a" />
+  <link rel="stylesheet" href="styles.css?v=20261225a" />
 </head>
 <body>
   <!-- 全屏星尘 & 魔法粒子特效画布 -->
@@ -196,8 +196,8 @@
               </div>
               <div class="board-tools">
                 <div id="secretPoolVisual" class="secret-pool-mini" title="中央暗置的秘密咒语石（4号猫头鹰可偷看收藏）"></div>
-                <button id="btnHelperToggle" class="btn btn-ghost btn-xs" title="开启后显示每个咒语当前未出现在桌面与对手手中的未知剩余数">
-                  🧮 计牌辅助：关
+                <button id="btnHelperToggle" class="btn btn-ghost btn-xs" title="开启后依据公开牌面与自己偷看的秘石，实时显示各咒语未知剩余数与命中概率">
+                  🧮 计牌辅助：开
                 </button>
               </div>
             </div>
@@ -218,6 +218,12 @@
                   ✋ 见好就收
                 </button>
               </div>
+            </div>
+            <div class="kbd-hint-bar" aria-hidden="true">
+              <span><kbd>1</kbd>–<kbd>8</kbd> 选咒 / 连按直放</span>
+              <span><kbd>Enter</kbd> 咏唱或结束</span>
+              <span><kbd>Space</kbd> 连击中见好就收</span>
+              <span><kbd>Esc</kbd> 关闭弹窗 / 取消选中</span>
             </div>
           </div>
 
@@ -334,7 +340,7 @@
           </div>
           <div class="rule-box">
             <h4>🏆 轮次计分 & 登顶 8 分</h4>
-            <p>清空手牌：清空者 <strong>+3 分</strong>（其余人生命归 0 不得分）；击败对手：击杀者 <strong>+3 分</strong>、其余存活者 <strong>+1 分</strong>；自爆倒下：其余存活者各 <strong>+1 分</strong>。所有存活者每持有 1 块猫头鹰秘密石额外 <strong>+1 分</strong>！率先到达 <strong>8 分</strong>获胜。</p>
+            <p>清空手牌：清空者 <strong>+3 分</strong>（其余人生命归 0 不得分）；击败对手：击杀者 <strong>+3 分</strong>、其余存活者 <strong>+1 分</strong>；自爆倒下：其余存活者各 <strong>+1 分</strong>。所有存活者每持有 1 块猫头鹰秘密石额外 <strong>+1 分</strong>！率先到达 <strong>8 分</strong>获胜（同轮达标比总分 &gt; 剩余血量 &gt; 共享胜利）。</p>
           </div>
           <div class="rule-box">
             <h4>👥 人数配置（原版）</h4>
@@ -370,10 +376,10 @@
   <!-- Toast 提示容器 -->
   <div id="toastContainer" class="toast-container"></div>
 
-  <script src="audio.js?v=20261224a"></script>
-  <script src="vfx.js?v=20261224a"></script>
-  <script src="tutorial.js?v=20261224a"></script>
+  <script src="audio.js?v=20261225a"></script>
+  <script src="vfx.js?v=20261225a"></script>
+  <script src="tutorial.js?v=20261225a"></script>
   <script src="/js/opy-player-stats.js"></script>
-  <script src="app.js?v=20261224a"></script>
+  <script src="app.js?v=20261225a"></script>
 </body>
 </html>

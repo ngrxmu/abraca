@@ -67,7 +67,7 @@ const SPELLS = [
     id: 3,
     count: 3,
     name: '甜蜜的梦',
-    en: 'Sweet Dream',
+    en: 'Sweet Dreams',
     icon: '🌙',
     art: 'assets/spell-3-dream.jpg',
     color: '#eab308',

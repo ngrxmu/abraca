@@ -8,7 +8,7 @@
 const SPELLS = [
   { id: 1, count: 1, name: '古代巨龙', en: 'Ancient Dragon', icon: '🐉', art: 'assets/spell-1-dragon.jpg', color: '#ef4444', glow: 'rgba(239, 68, 68, 0.45)', targetType: 'all_others', shortDesc: '掷骰(1-3)，其他所有人扣对应血量', detailDesc: '成功：掷 1~3 点魔法骰，所有其他魔法师失去等量生命。失败反噬：掷骰并让自己失去等量生命！' },
   { id: 2, count: 2, name: '黑暗幽灵', en: 'Dark Ghost', icon: '👻', art: 'assets/spell-2-ghost.jpg', color: '#a855f7', glow: 'rgba(168, 85, 247, 0.45)', targetType: 'self_and_others', shortDesc: '其他所有人 -1 血，自己 +1 血', detailDesc: '成功：所有其他魔法师各失去 1 点生命，自己恢复 1 点生命（上限 6 点）。' },
-  { id: 3, count: 3, name: '甜蜜的梦', en: 'Sweet Dream', icon: '🌙', art: 'assets/spell-3-dream.jpg', color: '#eab308', glow: 'rgba(234, 179, 8, 0.42)', targetType: 'self', shortDesc: '掷骰(1-3)，自己回复对应血量', detailDesc: '成功：掷 1~3 点魔法骰，自己恢复等量生命（不超过上限 6 点）。' },
+  { id: 3, count: 3, name: '甜蜜的梦', en: 'Sweet Dreams', icon: '🌙', art: 'assets/spell-3-dream.jpg', color: '#eab308', glow: 'rgba(234, 179, 8, 0.42)', targetType: 'self', shortDesc: '掷骰(1-3)，自己回复对应血量', detailDesc: '成功：掷 1~3 点魔法骰，自己恢复等量生命（不超过上限 6 点）。' },
   { id: 4, count: 4, name: '猫头鹰', en: 'Owl', icon: '🦉', art: 'assets/spell-4-owl.jpg', color: '#3b82f6', glow: 'rgba(59, 130, 246, 0.45)', targetType: 'secret', shortDesc: '偷看并收藏 1 块秘密石，存活 +1 分', detailDesc: '成功：从中央秘密咒语堆取 1 块暗置到自己面前并私密偷看；若本轮结束时仍存活，每块收藏的秘密石额外 +1 分！' },
   { id: 5, count: 5, name: '闪电暴风雨', en: 'Lightning Storm', icon: '⚡', art: 'assets/spell-5-lightning.jpg', color: '#06b6d4', glow: 'rgba(6, 182, 212, 0.45)', targetType: 'neighbors', shortDesc: '左家与右家各 -1 血（2人局对手 -1）', detailDesc: '成功：你左手边与右手边的魔法师各失去 1 点生命（2人局仅 1 名对手，失去 1 点生命）。' },
   { id: 6, count: 6, name: '暴风雪', en: 'Blizzard', icon: '❄️', art: 'assets/spell-6-blizzard.jpg', color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.45)', targetType: 'left', shortDesc: '左手边玩家 -1 血', detailDesc: '成功：你左手边（顺时针下家）的魔法师失去 1 点生命。' },
@@ -35,9 +35,11 @@ const state = {
   game: null,
 
   selectedSpellId: null,
-  showCountHelper: localStorage.getItem('abraca_helper') === '1',
+  showCountHelper: localStorage.getItem('abraca_helper') !== '0',
   lastEventSeq: 0,
   prevTurnPlayerId: null,
+  prevLives: {},
+  hpAnimMap: {},
   bannerTimer: null,
   pendingAutoJoinCode: null
 };
@@ -258,6 +260,9 @@ function handleServerMessage(msg) {
       state.lobbyRooms = msg.rooms || [];
       state.selectedSpellId = null;
       state.lastEventSeq = 0;
+      state.prevLives = {};
+      state.hpAnimMap = {};
+      window.magicVFX?.stopFireworks();
       renderApp();
       return;
     case 'ROOM_STATE': {
@@ -290,6 +295,29 @@ function handleServerMessage(msg) {
 function processGameEvent(prevGame, game) {
   if (!game) return;
 
+  // 检测每位玩家血量变化以触发心形受击/回血动画
+  const nowTs = Date.now();
+  const prevRound = prevGame ? prevGame.roundNumber : null;
+  if (prevRound === game.roundNumber) {
+    let anyHpAnim = false;
+    for (const p of game.players) {
+      const oldLife = state.prevLives[p.id];
+      if (typeof oldLife === 'number' && oldLife !== p.life) {
+        state.hpAnimMap[p.id] = {
+          kind: p.life < oldLife ? 'hp-hit' : 'hp-heal',
+          until: nowTs + 680
+        };
+        anyHpAnim = true;
+      }
+    }
+    if (anyHpAnim) {
+      applyHpAnimations();
+    }
+  } else {
+    state.hpAnimMap = {};
+  }
+  state.prevLives = Object.fromEntries(game.players.map((p) => [p.id, p.life]));
+
   // 轮到我时播放温和提示音
   if (
     game.phase === 'turn' &&
@@ -304,10 +332,14 @@ function processGameEvent(prevGame, game) {
   if (!ev || ev.seq <= state.lastEventSeq) return;
   state.lastEventSeq = ev.seq;
 
-  if (ev.type === 'CAST_SUCCESS') {
+  if (ev.type === 'ROUND_START') {
+    window.magicVFX?.stopFireworks();
+  } else if (ev.type === 'END_TURN') {
+    window.magicAudio?.playEndTurn();
+  } else if (ev.type === 'CAST_SUCCESS') {
     const spell = SPELL_MAP[ev.spellId];
     if (ev.dieRoll) window.magicAudio?.playDiceRoll();
-    setTimeout(() => window.magicAudio?.playSpell(ev.spellId), ev.dieRoll ? 120 : 0);
+    setTimeout(() => window.magicAudio?.playSpell(ev.spellId, ev.comboCount || 1), ev.dieRoll ? 120 : 0);
 
     const actorPos = getPlayerAnchorPos(ev.actorId);
     const targetPositions = (ev.damaged || []).map((d) => getPlayerAnchorPos(d.id));
@@ -394,6 +426,34 @@ function processGameEvent(prevGame, game) {
   }
 }
 
+function applyHpAnimations() {
+  const nowTs = Date.now();
+  document.querySelectorAll('[data-hp-owner]').forEach((row) => {
+    const pid = row.dataset.hpOwner;
+    const anim = state.hpAnimMap[pid];
+    row.classList.remove('hp-hit', 'hp-heal');
+    if (anim && anim.until > nowTs) {
+      void row.offsetWidth;
+      row.classList.add(anim.kind);
+      setTimeout(() => {
+        if (state.hpAnimMap[pid] === anim) {
+          row.classList.remove(anim.kind);
+        }
+      }, Math.max(80, anim.until - Date.now()));
+    }
+  });
+}
+
+function calcHitProbability(unknownTotal, remCount, handSlots) {
+  if (remCount <= 0 || handSlots <= 0 || unknownTotal <= 0) return 0;
+  if (remCount > unknownTotal - handSlots) return 1;
+  let probNone = 1;
+  for (let i = 0; i < handSlots; i++) {
+    probNone *= (unknownTotal - remCount - i) / (unknownTotal - i);
+  }
+  return Math.max(0, Math.min(1, 1 - probNone));
+}
+
 function getPlayerAnchorPos(playerId) {
   const el = document.querySelector(`[data-player-anchor="${playerId}"]`);
   if (el && window.magicVFX) {
@@ -452,9 +512,11 @@ function renderApp() {
   }
 
   if (!inRoom) {
+    window.magicVFX?.stopFireworks();
     renderLobby();
     document.getElementById('roundModal')?.classList.add('hidden');
   } else if (!inGame) {
+    window.magicVFX?.stopFireworks();
     renderWaiting();
     document.getElementById('roundModal')?.classList.add('hidden');
   } else {
@@ -735,7 +797,7 @@ function renderGame() {
             ${dirBadge}
           </div>
           <div class="opp-stats">
-            <div class="hearts-row">${renderHeartsHtml(p.life, p.maxLife)}</div>
+            <div class="hearts-row" data-hp-owner="${escapeHtml(p.id)}">${renderHeartsHtml(p.life, p.maxLife)}</div>
             <div style="display:flex;align-items:center;gap:6px;">
               ${owlHtml}
               <span style="font-size:11.5px;color:var(--text-dim);">${p.handCount} 块</span>
@@ -746,6 +808,25 @@ function renderGame() {
       `;
     })
     .join('');
+
+  // 点击对手的咒语石：可快速预览或轮到自己时快捷选中对应咒语
+  oppArea.querySelectorAll('[data-quick-select]').forEach((stoneEl) => {
+    stoneEl.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const sid = Number(stoneEl.dataset.quickSelect);
+      const sp = SPELL_MAP[sid];
+      if (!sp) return;
+      const minNow = g.lastCastSpell !== null ? g.lastCastSpell : 1;
+      if (isMyTurn && sid >= minNow) {
+        window.magicAudio?.playSelect();
+        state.selectedSpellId = state.selectedSpellId === sid ? null : sid;
+        renderGame();
+      } else {
+        window.magicAudio?.playClick();
+        showToast(`#${sp.id} ${sp.icon} ${sp.name}（共 ${sp.count} 块）：${sp.detailDesc}`);
+      }
+    });
+  });
 
   // 4. 中央图板：秘密石视觉 + 计牌辅助按钮 + 8 槽位
   const secretEl = document.getElementById('secretPoolVisual');
@@ -785,33 +866,51 @@ function renderGame() {
     }
   });
 
+  // 未知区域总石数（仅使用合法公开信息：我的手牌 + 中央秘密池 + 他人未公开猫头鹰石 + 牌库）
+  const otherOwlTotal = g.players.reduce((sum, p) => sum + (p.id === state.clientId ? 0 : p.owlCount || 0), 0);
+  const unknownPoolTotal = (me?.handCount || 0) + (g.secretPoolCount || 0) + otherOwlTotal + (g.drawPileCount || 0);
+
   const minAllowed = g.lastCastSpell !== null ? g.lastCastSpell : 1;
+  const inComboChain = isMyTurn && g.lastCastSpell !== null;
   const gridEl = document.getElementById('spellBoardGrid');
   gridEl.innerHTML = SPELLS.map((s) => {
     const onBoard = g.boardCounts[s.id] || 0;
     const locked = isMyTurn && s.id < minAllowed;
     const castable = isMyTurn && !locked;
+    const chainEligible = inComboChain && !locked;
     const selected = castable && state.selectedSpellId === s.id;
     const unknownRem = Math.max(0, s.count - visibleMap[s.id]);
+    const hitPct = Math.round(calcHitProbability(unknownPoolTotal, unknownRem, me?.handCount || 0) * 100);
 
     const pipsHtml = Array.from({ length: s.count }, (_, idx) => {
       return `<span class="pip ${idx < onBoard ? 'filled' : ''}"></span>`;
     }).join('');
 
-    const helperBadge = state.showCountHelper
-      ? `<span class="slot-helper-badge ${unknownRem === 0 ? 'zero' : ''}">${unknownRem === 0 ? '已全现' : `未见 ${unknownRem}`}</span>`
-      : '';
+    let helperBadge = '';
+    if (state.showCountHelper) {
+      if (unknownRem === 0) {
+        helperBadge = `<span class="slot-helper-badge zero" title="所有 #${s.id} 均已出现在公开区域，你手中必无此石">已全现 0%</span>`;
+      } else if (hitPct >= 100) {
+        helperBadge = `<span class="slot-helper-badge certain" title="按公开排除法，你手中必定至少有 1 块 #${s.id}">未见 ${unknownRem} · 必中!</span>`;
+      } else {
+        helperBadge = `<span class="slot-helper-badge" title="未知区域剩余 ${unknownRem} 块，推算手牌命中率约 ${hitPct}%">未见 ${unknownRem} · ${hitPct}%</span>`;
+      }
+    }
 
     const lockMask = locked ? `<div class="slot-lock-mask">🔒 需 ≥ #${minAllowed}</div>` : '';
+    const chainPill = chainEligible ? `<span class="slot-chain-pill">✓ 可连击</span>` : '';
+    const keycap = castable ? `<span class="slot-keycap" title="按键盘 ${s.id} 选咒，连按两次直放">${s.id}</span>` : '';
 
     return `
-      <div class="spell-slot ${castable ? 'castable' : ''} ${selected ? 'selected' : ''} ${locked ? 'locked' : ''} ${onBoard >= s.count ? 'depleted' : ''}"
+      <div class="spell-slot ${castable ? 'castable' : ''} ${chainEligible ? 'chain-eligible' : ''} ${selected ? 'selected' : ''} ${locked ? 'locked' : ''} ${onBoard >= s.count ? 'depleted' : ''}"
            style="--spell-color:${s.color};--spell-glow:${s.glow};"
            data-spell-id="${s.id}">
         <div class="slot-art">
           <img src="${s.art}" alt="${s.name}" />
           <span class="slot-num">${s.id}</span>
+          ${keycap}
           ${helperBadge}
+          ${chainPill}
           ${lockMask}
           <div class="slot-title-row">
             <span class="slot-name">${s.name}</span>
@@ -835,10 +934,11 @@ function renderGame() {
         return;
       }
       if (sid < minAllowed) {
+        window.magicAudio?.playBackfire(false);
         showToast(`连击施法必须 ≥ #${minAllowed} ${SPELL_MAP[minAllowed].name}`, true);
         return;
       }
-      window.magicAudio?.playClick();
+      window.magicAudio?.playSelect();
       state.selectedSpellId = state.selectedSpellId === sid ? null : sid;
       renderGame();
     });
@@ -916,7 +1016,9 @@ function renderGame() {
     comboChip.classList.add('hidden');
   }
 
-  document.getElementById('myHearts').innerHTML = renderHeartsHtml(me.life, me.maxLife);
+  const myHeartsEl = document.getElementById('myHearts');
+  myHeartsEl.dataset.hpOwner = me.id;
+  myHeartsEl.innerHTML = renderHeartsHtml(me.life, me.maxLife);
   document.getElementById('myHandCountLabel').textContent = `${me.handCount} 块`;
 
   const myHandRack = document.getElementById('myHandRack');
@@ -977,6 +1079,8 @@ function renderGame() {
   } else {
     document.getElementById('roundModal')?.classList.add('hidden');
   }
+
+  applyHpAnimations();
 }
 
 function renderHeartsHtml(life, maxLife = 6) {
@@ -1346,6 +1450,85 @@ function initApp() {
   // 互动新手教程
   window.abracaTutorial?.init({
     onStartPractice: () => startQuickPractice()
+  });
+
+  // 键盘快捷键：1-8 选咒/连按咏唱，Enter 确认咏唱或结束，Space 连击中见好就收，Esc 关闭弹窗
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+      return;
+    }
+
+    const codexModal = document.getElementById('codexModal');
+    const tutorialModal = document.getElementById('tutorialModal');
+    const roundModal = document.getElementById('roundModal');
+    const codexOpen = codexModal && !codexModal.classList.contains('hidden');
+    const tutorialOpen = tutorialModal && !tutorialModal.classList.contains('hidden');
+    const roundOpen = roundModal && !roundModal.classList.contains('hidden');
+
+    if (e.key === 'Escape') {
+      if (codexOpen) {
+        codexModal.classList.add('hidden');
+        return;
+      }
+      if (tutorialOpen) {
+        window.abracaTutorial?.close();
+        return;
+      }
+      if (drawer?.classList.contains('open')) {
+        drawer.classList.remove('open');
+        return;
+      }
+      if (state.selectedSpellId !== null) {
+        state.selectedSpellId = null;
+        renderGame();
+      }
+      return;
+    }
+
+    if (codexOpen || tutorialOpen || roundOpen) return;
+
+    const g = state.game;
+    const isMyTurn = g && g.phase === 'turn' && g.currentPlayerId === state.clientId;
+    if (!isMyTurn) return;
+
+    if (e.key >= '1' && e.key <= '8' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const sid = Number(e.key);
+      const minAllowed = g.lastCastSpell !== null ? g.lastCastSpell : 1;
+      if (sid < minAllowed) {
+        window.magicAudio?.playBackfire(false);
+        showToast(`连击施法必须 ≥ #${minAllowed} ${SPELL_MAP[minAllowed].name}`, true);
+        return;
+      }
+      if (state.selectedSpellId === sid) {
+        castSpellNow(sid);
+      } else {
+        window.magicAudio?.playSelect();
+        state.selectedSpellId = sid;
+        renderGame();
+      }
+      return;
+    }
+
+    if (e.key === 'Enter') {
+      if (state.selectedSpellId !== null) {
+        e.preventDefault();
+        castSpellNow(state.selectedSpellId);
+      } else if (g.canEndTurn) {
+        e.preventDefault();
+        window.magicAudio?.playClick();
+        sendWS({ type: 'GAME_ACTION', action: { type: 'END_TURN' } });
+      }
+      return;
+    }
+
+    if (e.key === ' ' || e.code === 'Space') {
+      if (g.canEndTurn) {
+        e.preventDefault();
+        window.magicAudio?.playClick();
+        sendWS({ type: 'GAME_ACTION', action: { type: 'END_TURN' } });
+      }
+    }
   });
 
   // 检查 URL ?room=XXXX 自动加入
