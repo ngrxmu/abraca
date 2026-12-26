@@ -261,7 +261,7 @@ async function run() {
     assert.strictEqual(practiceRoom.status, 'finished');
     assert.strictEqual(collector.reports.length, 1, 'AI match must NOT report to OpenPlayYard');
 
-    console.log('=== 5. 校验纯真人开局后中途 AI 托管同样不上报 OPY 胜率 ===');
+    console.log('=== 5. 校验 >=2 名真人开局后中途 AI 接管仍按原真人账号上报 OPY 胜率 ===');
     c1b.ws.send(JSON.stringify({ type: 'CREATE_ROOM', name: 'ignored' }));
     await sleep(40);
     const r5Code = c1b.inbox.filter((m) => m.type === 'ROOM_STATE').pop().room.code;
@@ -284,7 +284,9 @@ async function run() {
     c1b.ws.send(JSON.stringify({ type: 'GAME_ACTION', action: { type: 'CAST_SPELL', spellId: 8 } }));
     await sleep(80);
     assert.strictEqual(r5.status, 'finished');
-    assert.strictEqual(collector.reports.length, 1, 'Match with mid-game AI takeover must NOT report to OpenPlayYard');
+    assert.strictEqual(collector.reports.length, 2, 'Match with >=2 humans and mid-game AI takeover MUST report to OpenPlayYard');
+    assert.strictEqual(collector.reports[1].has_ai, true);
+    assert.strictEqual(collector.reports[1].players.length, 2);
 
     c1b.ws.close();
     c2.ws.close();
